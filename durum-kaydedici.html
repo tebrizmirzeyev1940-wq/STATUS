@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAIAAADdvvtQAAADNklEQVR4nO3Vy1UcMRRFUeHlGc4RR4BjIQOCJAAPxPKnge6uuqqPpL0jeIOz7nt4fH4qsNa3ow+gbwIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIyWkBvL69HnzCX0QIqpby9vMpoNwMGVGloH8MGVEzRLkYOqNLQpsYPqJiiLU0RUCWjLUwUUKWhtqYLqJiipmYMqNJQE/MGVExRC1MHVMkoIaB3GlpHQH+ZohUEdElDiwjoE6bofgL6kozuIaAbNHSdgG4zRVcI6F4a+pSAFjBFHwloMRn9S0AraagS0HqmqAgoN3lGAmpj2oYE1MycUySgxmZrSEDtTTVFAtrKJBkJaFvDNySgzY09RQLayagNCWg/Q06RgPY2WEYCOsYwDQnoMGNMkYAO1ntDAjpe11MkoLPoNCMBnUt3DQnodPqaIgGdVC8NCei8upii70cfwJd+/Pp59Am3WaCT6qKeYoFOqJd0KgGdSF/pVF7YWfRYT7FAZ9BpOpWAjtR1OpUXdpgB6ikW6BBjpFNZoL2NVE+xQHsaLJ1KQHsYMp3KC9vcwPUUC7SpsdOpBLSJGdKpvLD25qmnWKC2pkqnElAbE6ZTeWENTFtPsUChmdOpBLSSdCovbA31/GGBlpHOBQu0gHo+skB3kc5XBHSDdK7zwq5Rz00W6HPSuZOALklnES/sP+pZygK9k846ApJOZPYXpp7QvAsknSZmDEg6DU33wtTT1kQLJJ0tzLJA6tnI+AsknU2NHJB0djDsC1PPPgZcIOns6eHx+enoG+jYsC+MfQiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIjIbxTPvXEN1hc1AAAAAElFTkSuQmCC">
+<meta name="theme-color" content="#0b6e5f">
+<title>Durum Kaydedici</title>
+<style>
+:root{color-scheme:light dark;--bg:#eef4f2;--kart:#fff;--yazi:#10302b;--ana:#0b6e5f;--anaYazi:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#0d1f1c;--kart:#17302b;--yazi:#e6f2ef;--ana:#4fd1b5;--anaYazi:#06211c}}
+body{margin:0;padding:20px;background:var(--bg);color:var(--yazi);font-family:system-ui,sans-serif}
+main{max-width:720px;margin:auto}
+h1{font-size:1.7rem;margin:0 0 8px}
+.btn{display:block;text-align:center;background:var(--ana);color:var(--anaYazi);padding:14px;border:0;border-radius:10px;font:600 1rem system-ui,sans-serif;text-decoration:none;cursor:pointer}
+.btn:focus-within,.btn:focus-visible{outline:3px solid var(--yazi)}
+input{position:absolute;opacity:0;width:1px;height:1px}
+#liste{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:20px}
+figure{margin:0;background:var(--kart);border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:8px}
+figure img,figure video{width:100%;aspect-ratio:9/16;object-fit:contain;background:#000;border-radius:6px}
+figure .btn{padding:9px}
+</style>
+</head>
+<body>
+<main>
+<h1>Durum Kaydedici</h1>
+<p>Fotoğraf veya videoları seçin, izleyin ve kaydedin. Seçtikleriniz bu tarayıcıda saklanır, dışarı gönderilmez.</p>
+<button class="btn" id="klasor" style="width:100%">Klasör seç (Bu klasörü kullan)</button>
+<p></p>
+<label class="btn">Dosyaları tek tek seç
+<input class="sec" type="file" accept="image/*,video/*" multiple>
+</label>
+<p></p>
+<button class="btn" id="sil" style="width:100%">Kayıtlıların hepsini sil</button>
+<p id="bilgi" role="status">Henüz dosya seçilmedi.</p>
+<div id="liste"></div>
+</main>
+<script>
+const liste=document.getElementById('liste'),bilgi=document.getElementById('bilgi');
+let db=null;
+const anahtar=d=>d.name+'_'+d.size;
+function goster(dosya){
+  const video=/\.(mp4|3gp|webm|mov)$/i.test(dosya.name)||dosya.type.startsWith('video/');
+  const url=URL.createObjectURL(dosya);
+  const kutu=document.createElement('figure');
+  kutu.dataset.k=anahtar(dosya);
+  const medya=document.createElement(video?'video':'img');
+  medya.src=url;
+  if(video){medya.controls=true;medya.playsInline=true;
+    medya.onplay=()=>document.querySelectorAll('video').forEach(v=>{if(v!==medya)v.pause()});
+  }else medya.alt=dosya.name;
+  const indir=document.createElement('a');
+  indir.className='btn';indir.href=url;indir.download=dosya.name;indir.textContent='Kaydet';
+  kutu.append(medya,indir);
+  liste.append(kutu);
+}
+function say(ek){bilgi.textContent=liste.children.length+' dosya. '+(ek||'')}
+const HATA='Kalıcı kayıt yapılamadı; sayfa kapanınca liste silinir.';
+function sakla(d){
+  if(!db){say(HATA);return}
+  try{
+    const t=db.transaction('d','readwrite');
+    t.objectStore('d').put(d,anahtar(d));
+    t.onabort=()=>say(HATA);
+  }catch(e){say(HATA)}
+}
+document.querySelectorAll('.sec').forEach(sec=>sec.addEventListener('change',()=>{
+  const uygun=[...sec.files].filter(d=>/\.(jpe?g|png|gif|webp|mp4|3gp|webm|mov)$/i.test(d.name));
+  for(const d of uygun){
+    if([...liste.children].some(k=>k.dataset.k===anahtar(d)))continue;
+    goster(d);sakla(d);
+  }
+  say(uygun.length?'':'Seçimde fotoğraf veya video bulunamadı.');
+  sec.value='';
+}));
+document.getElementById('sil').onclick=e=>{
+  if(!e.target.dataset.emin){e.target.dataset.emin=1;e.target.textContent='Emin misiniz? Tekrar basın';return}
+  delete e.target.dataset.emin;e.target.textContent='Kayıtlıların hepsini sil';
+  if(db)db.transaction('d','readwrite').objectStore('d').clear();
+  liste.replaceChildren();say();
+};
+const UYGUN=/\.(jpe?g|png|gif|webp|mp4|3gp|webm|mov)$/i;
+document.getElementById('klasor').onclick=async()=>{
+  if(!window.showDirectoryPicker){say('Bu tarayıcı klasör seçmeyi desteklemiyor. Güncel Chrome ile açın.');return}
+  try{
+    const klasor=await showDirectoryPicker();
+    let n=0;
+    for await(const h of klasor.values()){
+      if(h.kind!=='file'||!UYGUN.test(h.name))continue;
+      n++;
+      const d=await h.getFile();
+      if([...liste.children].some(k=>k.dataset.k===anahtar(d)))continue;
+      goster(d);sakla(d);
+    }
+    say(n?'':'Klasörde fotoğraf veya video bulunamadı.');
+  }catch(e){
+    if(e.name!=='AbortError')say('Klasör açılamadı: '+e.message);
+  }
+};
+try{
+  const istek=indexedDB.open('durumlar',1);
+  istek.onupgradeneeded=()=>istek.result.createObjectStore('d');
+  istek.onerror=()=>say(HATA);
+  istek.onsuccess=()=>{
+    db=istek.result;
+    db.transaction('d').objectStore('d').getAll().onsuccess=e=>{
+      e.target.result.forEach(goster);
+      if(liste.children.length)say('Kayıtlılar yüklendi.');
+    };
+  };
+}catch(e){say(HATA)}
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
+</script>
+<script>
+if(location.protocol==='https:'){
+  const adres=location.href.split(/[?#]/)[0];
+  const m={name:'Durum Kaydedici',short_name:'Durum',start_url:adres,display:'standalone',background_color:'#0b6e5f',theme_color:'#0b6e5f',
+    icons:[{src:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAIAAADdvvtQAAADNklEQVR4nO3Vy1UcMRRFUeHlGc4RR4BjIQOCJAAPxPKnge6uuqqPpL0jeIOz7nt4fH4qsNa3ow+gbwIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIyWkBvL69HnzCX0QIqpby9vMpoNwMGVGloH8MGVEzRLkYOqNLQpsYPqJiiLU0RUCWjLUwUUKWhtqYLqJiipmYMqNJQE/MGVExRC1MHVMkoIaB3GlpHQH+ZohUEdElDiwjoE6bofgL6kozuIaAbNHSdgG4zRVcI6F4a+pSAFjBFHwloMRn9S0AraagS0HqmqAgoN3lGAmpj2oYE1MycUySgxmZrSEDtTTVFAtrKJBkJaFvDNySgzY09RQLayagNCWg/Q06RgPY2WEYCOsYwDQnoMGNMkYAO1ntDAjpe11MkoLPoNCMBnUt3DQnodPqaIgGdVC8NCei8upii70cfwJd+/Pp59Am3WaCT6qKeYoFOqJd0KgGdSF/pVF7YWfRYT7FAZ9BpOpWAjtR1OpUXdpgB6ikW6BBjpFNZoL2NVE+xQHsaLJ1KQHsYMp3KC9vcwPUUC7SpsdOpBLSJGdKpvLD25qmnWKC2pkqnElAbE6ZTeWENTFtPsUChmdOpBLSSdCovbA31/GGBlpHOBQu0gHo+skB3kc5XBHSDdK7zwq5Rz00W6HPSuZOALklnES/sP+pZygK9k846ApJOZPYXpp7QvAsknSZmDEg6DU33wtTT1kQLJJ0tzLJA6tnI+AsknU2NHJB0djDsC1PPPgZcIOns6eHx+enoG+jYsC+MfQiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIiIgIgIiIiAiAiIiICICIjIbxTPvXEN1hc1AAAAAElFTkSuQmCC',sizes:'192x192',type:'image/png'},{src:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAgAAAAIACAIAAAB7GkOtAAAKHElEQVR4nO3Yy7EcxxVF0UeFZpSPlAWULfSARtIADYCggKdGo7q6Ppm517IgR2fHzV9+/f23DwB6/nH3AwC4hwAARAkAQJQAAEQJAECUAABECQBAlAAARAkAQJQAAEQJAECUAABECQBAlAAARAkAQJQAAEQJAECUAABECQBAlAAARAkAQJQAAEQJAECUAABECQBAlAAARAkAQJQAAEQJAECUAABECQBAlAAARAkAQJQAAEQJAECUAABECQBAlAAARAkAQJQAAEQJAECUAABECQBAlAAARAkAQJQAAEQJAECUAABECQBAlAAARAkAQJQAAEQJAECUAABECQBAlAAARAkAQJQAAEQJAECUAABECQBAlAAARAkAQJQAAEQJAECUAABECQBAlAAARAkAQJQAAEQJAECUAABECQBAlAAARAkAQJQAAEQJAECUAABECQBAlAAARAkAQJQAAEQJAECUAABECQBAlAAARAkAQJQAAEQJAECUAABECQBAlAAARAkAQJQAAEQJAECUAABECQBAlAAARAkAQJQAAEQJAECUAABECQBAlAAARAkAQJQAAEQJAECUAABECQBAlAAARAkAQJQAAEQJAECUAABECQBAlAAARAkAQJQAAEQJAECUAABECQBAlAAARAkAQJQAAEQJAECUAABECQBAlAAARAkAQJQAAEQJAECUAABECQBAlAAARAkAQJQAAEQJAECUAABECQBAlAAARAkAQJQAAEQJAJv89cefdz8BOJgAsNVff/wpA7ASAeA1GgDLEABe5hSANQgAO8kAzE4AeIsGwLwEgHc5BWBSAsAxNACmIwAcxikAcxEADiYDMAsB4BQaAOMTAM7iFIDBCQDnkgEYlgBwBQ2AAQkAF3EKwGgEgEtpAIxDALiaUwAGIQDcQwbgdgLAnTQAbiQA3MwpAHcRAIYgA3A9AWAgGgBXEgDG4hSAywgAI9IAuIAAMCinAJxNABiaDMB5BIAJaACcQQCYg1MADicAzEQG4EACwHw0AA4hAEzJKQDvEwAmpgHwDgFgbk4B2E0AWIEMwA4CwDo0AF4iACzFKQDbCQALkgHYQgBYlgbAcwLAypwC8IQAsD4ZgIcEgAoNgE8EgBCnAHxLAMjRAPhCAChyCsCHAFAmA8QJAHUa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',sizes:'512x512',type:'image/png'}]};
+  const l=document.createElement('link');l.rel='manifest';
+  l.href='data:application/manifest+json,'+encodeURIComponent(JSON.stringify(m));
+  document.head.append(l);
+}
+</script>
+</body>
+</html>
