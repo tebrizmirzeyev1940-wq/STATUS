@@ -7,17 +7,20 @@
 <meta name="theme-color" content="#0b6e5f">
 <title>Durum Kaydedici</title>
 <style>
-:root{color-scheme:light dark;--bg:#eef4f2;--kart:#fff;--yazi:#10302b;--ana:#0b6e5f;--anaYazi:#fff}
-@media(prefers-color-scheme:dark){:root{--bg:#0d1f1c;--kart:#17302b;--yazi:#e6f2ef;--ana:#4fd1b5;--anaYazi:#06211c}}
-body{margin:0;padding:20px;background:var(--bg);color:var(--yazi);font-family:system-ui,sans-serif}
-main{max-width:720px;margin:auto}
-h1{font-size:1.7rem;margin:0 0 8px}
-.btn{display:block;text-align:center;background:var(--ana);color:var(--anaYazi);padding:14px;border:0;border-radius:10px;font:600 1rem system-ui,sans-serif;text-decoration:none;cursor:pointer}
+:root{color-scheme:light dark;--bg:#f1f6f4;--kart:#fff;--yazi:#0f2a25;--ana:#08705c;--anaYazi:#fff;--soluk:#dbeae5}
+@media(prefers-color-scheme:dark){:root{--bg:#081512;--kart:#12251f;--yazi:#e8f4f0;--ana:#3ddc97;--anaYazi:#042016;--soluk:#1b352d}}
+body{margin:0;background:var(--bg);color:var(--yazi);font-family:system-ui,sans-serif}
+main{max-width:720px;margin:auto;padding:0 14px 30px}
+h1{margin:0 -14px 14px;padding:22px 18px;font-size:1.6rem;background:var(--ana);color:var(--anaYazi);border-radius:0 0 24px 24px}
+main>p{margin:8px 2px}main>p:empty{margin:4px}
+.btn{display:block;box-sizing:border-box;text-align:center;background:var(--ana);color:var(--anaYazi);padding:15px;border:0;border-radius:14px;font:600 1rem system-ui,sans-serif;text-decoration:none;cursor:pointer}
+label.btn,#sil{background:var(--soluk);color:var(--yazi)}
 .btn:focus-within,.btn:focus-visible{outline:3px solid var(--yazi)}
 input{position:absolute;opacity:0;width:1px;height:1px}
-#liste{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:20px}
-figure{margin:0;background:var(--kart);border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:8px}
-figure img,figure video{width:100%;aspect-ratio:9/16;object-fit:contain;background:#000;border-radius:6px}
+#liste{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
+figure{margin:0;background:var(--kart);border-radius:16px;padding:6px;display:flex;flex-direction:column;gap:6px}
+figure img,figure video{width:100%;aspect-ratio:9/16;object-fit:cover;background:#000;border-radius:12px}
+figure video{object-fit:contain}
 figure .btn{padding:9px}
 </style>
 </head>
@@ -25,7 +28,9 @@ figure .btn{padding:9px}
 <main>
 <h1>Durum Kaydedici</h1>
 <p>Fotoğraf veya videoları seçin, izleyin ve kaydedin. Seçtikleriniz bu tarayıcıda saklanır, dışarı gönderilmez.</p>
-<button class="btn" id="klasor" style="width:100%">Klasör seç (Bu klasörü kullan)</button>
+<button class="btn" id="klasor" style="width:100%">Klasör: durumları getir</button>
+<p></p>
+<button class="btn" id="degis" style="width:100%">Başka klasör seç</button>
 <p></p>
 <label class="btn">Dosyaları tek tek seç
 <input class="sec" type="file" accept="image/*,video/*" multiple>
@@ -52,7 +57,8 @@ function goster(dosya){
   const indir=document.createElement('a');
   indir.className='btn';indir.href=url;indir.download=dosya.name;indir.textContent='Kaydet';
   kutu.append(medya,indir);
-  liste.append(kutu);
+  kutu.dataset.t=dosya.lastModified;
+  liste.insertBefore(kutu,[...liste.children].find(k=>+k.dataset.t<dosya.lastModified)||null);
 }
 function say(ek){bilgi.textContent=liste.children.length+' dosya. '+(ek||'')}
 const HATA='Kalıcı kayıt yapılamadı; sayfa kapanınca liste silinir.';
@@ -77,26 +83,49 @@ document.getElementById('sil').onclick=e=>{
   if(!e.target.dataset.emin){e.target.dataset.emin=1;e.target.textContent='Emin misiniz? Tekrar basın';return}
   delete e.target.dataset.emin;e.target.textContent='Kayıtlıların hepsini sil';
   if(db)db.transaction('d','readwrite').objectStore('d').clear();
+  klasor=null;if(kdb)kdb.transaction('k','readwrite').objectStore('k').clear();
   liste.replaceChildren();say();
 };
 const UYGUN=/\.(jpe?g|png|gif|webp|mp4|3gp|webm|mov)$/i;
-document.getElementById('klasor').onclick=async()=>{
-  if(!window.showDirectoryPicker){say('Bu tarayıcı klasör seçmeyi desteklemiyor. Güncel Chrome ile açın.');return}
-  try{
-    const klasor=await showDirectoryPicker();
-    let n=0;
-    for await(const h of klasor.values()){
-      if(h.kind!=='file'||!UYGUN.test(h.name))continue;
-      n++;
-      const d=await h.getFile();
-      if([...liste.children].some(k=>k.dataset.k===anahtar(d)))continue;
-      goster(d);sakla(d);
-    }
-    say(n?'':'Klasörde fotoğraf veya video bulunamadı.');
-  }catch(e){
-    if(e.name!=='AbortError')say('Klasör açılamadı: '+e.message);
-  }
+let klasor=null,tariyor=false,kdb=null;
+const kIstek=indexedDB.open('klasor',1);
+kIstek.onupgradeneeded=()=>kIstek.result.createObjectStore('k');
+kIstek.onsuccess=()=>{
+  kdb=kIstek.result;
+  kdb.transaction('k').objectStore('k').get('k').onsuccess=e=>{klasor=e.target.result||null;tara()};
 };
+async function tara(){
+  if(!klasor||!db||tariyor||document.hidden)return;
+  tariyor=true;
+  try{
+    if(await klasor.queryPermission()!=='granted'){say('Yeni durumlar için "Klasör" düğmesine basıp izin verin.')}
+    else{
+      let yeni=0;
+      for await(const h of klasor.values()){
+        if(h.kind!=='file'||!UYGUN.test(h.name))continue;
+        const d=await h.getFile();
+        if([...liste.children].some(k=>k.dataset.k===anahtar(d)))continue;
+        goster(d);sakla(d);yeni++;
+      }
+      if(yeni)say(yeni+' yeni eklendi.');
+    }
+  }catch(e){say('Klasör okunamadı. "Klasör" düğmesiyle yeniden seçin.');klasor=null}
+  tariyor=false;
+}
+document.getElementById('klasor').onclick=async()=>{
+  if(!window.showDirectoryPicker){say('Bu tarayıcı klasör seçmeyi desteklemiyor.');return}
+  try{
+    if(!klasor||await klasor.requestPermission()!=='granted'){
+      klasor=await showDirectoryPicker();
+      if(kdb)kdb.transaction('k','readwrite').objectStore('k').put(klasor,'k');
+    }
+    say('Taranıyor…');
+    await tara();say();
+  }catch(e){if(e.name!=='AbortError')say('Klasör açılamadı: '+e.message)}
+};
+document.getElementById('degis').onclick=()=>{klasor=null;document.getElementById('klasor').click()};
+setInterval(tara,5000);
+document.addEventListener('visibilitychange',tara);
 try{
   const istek=indexedDB.open('durumlar',1);
   istek.onupgradeneeded=()=>istek.result.createObjectStore('d');
@@ -106,6 +135,7 @@ try{
     db.transaction('d').objectStore('d').getAll().onsuccess=e=>{
       e.target.result.forEach(goster);
       if(liste.children.length)say('Kayıtlılar yüklendi.');
+      tara();
     };
   };
 }catch(e){say(HATA)}
